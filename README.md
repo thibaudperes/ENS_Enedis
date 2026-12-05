@@ -170,15 +170,6 @@ Pourquoi fabriquer ces indices ? Un arbre de décision ne voit qu'une ligne à l
 peut pas aller chercher la valeur de la veille, qui est ailleurs dans la courbe. Il faut donc
 la recopier dans la ligne.
 
-Exemple (valeurs fictives) : une case à 19 h, au milieu d'un trou de 6 heures.
-
-```
-gauche = 640 W   droite = 410 W   veille = 950 W   lendemain = 910 W
-```
-
-L'interpolation prédirait environ 525 W. Mais ce client consomme beaucoup à 19 h la veille
-et le lendemain : la vraie valeur est sans doute plus haute.
-
 L'objectif du modèle est L1 : il minimise l'erreur absolue, comme la note.
 
 Pour mesurer, je mets de côté 200 courbes trouées, que le modèle ne voit jamais. Je sépare
