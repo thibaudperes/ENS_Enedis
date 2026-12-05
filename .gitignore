@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+
+# Données du challenge (non redistribuables) et tout ce qui en est tiré
+data/
+*.csv
