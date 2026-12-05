@@ -4,35 +4,29 @@ Challenge Data de l'ENS, proposé par Enedis.
 
 ## Contexte
 
-Le compteur Linky mesure la consommation d'électricité d'un foyer et la transmet toutes les
-30 minutes. On obtient une courbe de consommation.
+Le compteur Linky mesure la consommation d'électricité d'un foyer toutes les 30 minutes. Ces courbes ont parfois des trous : une mesure ratée, une transmission perdue. Or Enedis s'en sert pour équilibrer l'offre et la demande d'électricité. Il faut donc compléter les trous.
 
-Ces courbes ont parfois des trous : une mesure ratée, une transmission perdue, un problème de
-stockage. Or Enedis s'en sert pour estimer des agrégats de consommation, utilisés pour
-équilibrer l'offre et la demande d'électricité. Il faut donc compléter les trous.
-
-Pour respecter le RGPD, les courbes du challenge ne sont pas de vraies courbes de clients.
-Elles sont synthétiques : environ 69 000 courbes générées par un modèle, DeepCourbogen. Sur
-1 000 d'entre elles, des valeurs ont été supprimées au hasard.
+Les courbes du challenge sont synthétiques : elles imitent de vraies courbes, pour protéger les clients.
 
 ## Objectif et évaluation
 
 Il faut reconstruire les valeurs manquantes des courbes trouées, en s'aidant des autres
 courbes.
 
-La note est l'erreur absolue moyenne (MAE), en watts. Elle est calculée seulement sur les
-cases manquantes. Plus elle est basse, mieux c'est.
+La note est l'erreur absolue moyenne (MAE), en watts : plus elle est basse, mieux c'est.
 
 ## Données
 
-| Fichier | Contenu |
-|---|---|
-| `X_train.csv` | 20 000 courbes complètes et 1 000 courbes trouées (`holed_1` à `holed_1000`) |
-| `y_train.csv` | les 1 000 courbes trouées, avec les vraies valeurs des trous |
-| `X_test.csv` | 37 140 courbes complètes et 1 000 courbes trouées, sans réponse |
+Le challenge fournit des courbes de consommation : une valeur toutes les 30 minutes, du 9 au 31 janvier 2023, soit 1 057 instants par courbe.
 
-Une ligne = un instant, une colonne = un client. Les courbes vont du 9 au 31 janvier 2023,
-toutes les 30 minutes : 1 057 instants.
+### Les courbes : `X_train.csv` et `X_test.csv`
+
+Une ligne par instant, une colonne par client. Il y a deux sortes de colonnes :
+
+- les courbes complètes, repérées par un identifiant numérique ;
+- les courbes trouées, `holed_1` à `holed_1000`, avec des `NaN` à la place des valeurs supprimées.
+
+Exemple (extrait de `X_train`) :
 
 ```
                      5423908671  2568793410  ...  holed_1  holed_2
@@ -41,6 +35,31 @@ toutes les 30 minutes : 1 057 instants.
 2023-01-09 04:30        1194.0         0.0   ...      NaN   1193.0
 2023-01-09 05:00         713.0         0.0   ...   1317.0   1313.0
 ```
+
+| Fichier | Complètes | Trouées |
+|---|---:|---:|
+| `X_train.csv` | 20 000 | 1 000 |
+| `X_test.csv` | 37 140 | 1 000 |
+
+### La cible : `y_train.csv`
+
+Les 1 000 courbes trouées du train, avec les vraies valeurs à la place des trous. Mêmes lignes, mêmes noms de colonnes. Pour le test, ces valeurs sont cachées : c'est ce qu'il faut prédire.
+
+### Le format de sortie
+
+Un fichier de 1 057 lignes et 1 000 colonnes : les courbes trouées du test, avec leurs trous remplis.
+
+### Quelques chiffres
+
+- 1 057 instants par courbe
+- 21 000 courbes dans le train, 38 140 dans le test
+- 12,3 % de valeurs manquantes dans les courbes trouées
+
+### Ce que je constate dans les données
+
+- Toutes les courbes couvrent les mêmes instants : je peux comparer deux clients instant par instant.
+- Les courbes « complètes » ont aussi quelques trous (620 valeurs sur 21 millions) : je les bouche avant de m'en servir.
+- Les trous ont des longueurs très variables : la bonne méthode dépend de la longueur (section suivante).
 
 Les données appartiennent au challenge : elles ne sont pas dans ce dépôt.
 
@@ -53,10 +72,7 @@ avec le code et les résultats de chaque étape. Il se lit directement sur GitHu
 
 La bonne méthode dépend de la longueur des trous. J'ai donc commencé par les mesurer.
 
-- Les courbes trouées ont 12,3 % de valeurs manquantes. Les courbes « complètes » en ont
-  aussi un peu : 620 valeurs sur 21 millions.
 - Il y a 55 966 trous. 75 % ne durent qu'une demi-heure.
-- Un pic étonnant : 1 073 trous font exactement 8 demi-heures.
 - 1,8 % des trous durent au moins une journée. Le plus long fait 857 demi-heures, presque
   18 jours.
 - Les trous tombent à toutes les heures : entre 12,0 % et 12,6 % de valeurs manquantes à
@@ -188,13 +204,11 @@ Sur ces 200 courbes, le LightGBM fait **77,0 W**, contre 84,3 W pour l'hybride.
 Pour la soumission, je réentraîne le LightGBM sur les 1 000 courbes trouées du train, puis je
 refais tout le calcul sur le test. Le site du challenge donne **79,2 W**.
 
-Le test est environ 2 W au-dessus de la validation. C'est normal : 200 courbes, c'est peu, et
-le KNN du test cherche ses voisines parmi d'autres courbes complètes.
+Le test est environ 2 W au-dessus de la validation. Avec seulement 200 courbes de validation, un écart de cette taille reste plausible.
 
 ## Limites
 
 - La validation ne compte que 200 courbes. Le score bouge d'une courbe à l'autre, donc un
   écart de 1 ou 2 W est à lire avec prudence.
 - Je n'ai fait qu'un seul découpage. En répéter plusieurs donnerait un score plus stable.
-- Le KNN du test cherche ses voisines parmi les 37 140 courbes complètes du test, et non
-  parmi les 20 000 du train. Les voisines ne sont donc pas les mêmes qu'à l'entraînement.
+- À l'entraînement, le KNN cherche ses voisines parmi 20 000 courbes complètes ; sur le test, parmi 37 140. Avec plus de candidates, les voisines sont en moyenne plus proches : l'indice `knn` n'a pas tout à fait la même qualité que celui sur lequel le LightGBM a appris.
