@@ -172,11 +172,29 @@ la recopier dans la ligne.
 
 L'objectif du modèle est L1 : il minimise l'erreur absolue, comme la note.
 
-Pour mesurer, je mets de côté 200 courbes trouées, que le modèle ne voit jamais. Je sépare
+Pour mesurer, je mets de côté 193 courbes trouées, que le modèle ne voit jamais. Je sépare
 par courbe, pas par case. Sinon, deux cases voisines d'un même trou tomberaient de chaque
 côté, et le modèle verrait presque la réponse.
 
-Sur ces 200 courbes, le LightGBM fait **77,0 W**, contre 84,3 W pour l'hybride.
+Sur ces 193 courbes, le LightGBM fait **77,0 W**, contre 84,3 W pour l'hybride.
+
+### 6. Les faux trous : fabriquer des exemples
+
+Le LightGBM n'apprend que sur 807 courbes trouées. C'est peu.
+
+Or j'ai 20 000 courbes complètes. Je peux y percer des trous moi-même : je prends une courbe
+complète, et j'y recopie les trous d'une vraie courbe trouée d'entraînement, tirée au hasard.
+Comme la courbe était complète, je connais la réponse. J'en fabrique 10 000, avec les mêmes
+12 indices que les vraies courbes.
+
+Un piège : dans le KNN, la courbe complète d'origine fait partie des candidates. Elle est sa
+propre voisine, à distance 0. Sans précaution, elle est la 1re voisine dans 96 % des cas,
+et l'indice `knn` serait trop bon. J'exclus donc la courbe d'origine de ses propres voisines.
+
+La validation ne change pas : les mêmes 193 vraies courbes, jamais de fausses courbes.
+
+Plus il y a de fausses courbes, mieux c'est : 2 000 donnent 75,5 W, 5 000 donnent 74,8 W,
+10 000 donnent **74,4 W**.
 
 ## Résultats
 
@@ -186,20 +204,24 @@ Sur ces 200 courbes, le LightGBM fait **77,0 W**, contre 84,3 W pour l'hybride.
 | Interpolation linéaire (référence) | 1 000 courbes du train | 102,0 W |
 | KNN seul | 1 000 courbes du train | 107,5 W |
 | Hybride | 1 000 courbes du train | 85,3 W |
-| Hybride | 200 courbes de validation | 84,3 W |
-| **LightGBM** | 200 courbes de validation | **77,0 W** |
-| **LightGBM** | test, site du challenge | **79,2 W** |
+| Hybride | 193 courbes de validation | 84,3 W |
+| LightGBM | 193 courbes de validation | 77,0 W |
+| LightGBM | test, site du challenge | 79,2 W |
+| **LightGBM + faux trous** | 193 courbes de validation | **74,4 W** |
+| **LightGBM + faux trous** | test, site du challenge | **77,04 W** |
 
 ![MAE étape par étape](figures/progression_mae.png)
 
-Pour la soumission, je réentraîne le LightGBM sur les 1 000 courbes trouées du train, puis je
-refais tout le calcul sur le test. Le site du challenge donne **79,2 W**.
+Pour la soumission, je réentraîne le LightGBM sur les 1 000 courbes trouées du train et les
+10 000 fausses courbes, puis je refais tout le calcul sur le test. Le site du challenge donne
+**77,04 W**.
 
-Le test est environ 2 W au-dessus de la validation. Avec seulement 200 courbes de validation, un écart de cette taille reste plausible.
+Sur le test, le modèle avec faux trous fait 77,04 W, soit environ 2,7 W de plus qu'en validation
+(74,4 W). Avec seulement 193 courbes de validation, un écart de cette taille reste plausible.
 
 ## Limites
 
-- La validation ne compte que 200 courbes. Le score bouge d'une courbe à l'autre, donc un
+- La validation ne compte que 193 courbes. Le score bouge d'une courbe à l'autre, donc un
   écart de 1 ou 2 W est à lire avec prudence.
 - Je n'ai fait qu'un seul découpage. En répéter plusieurs donnerait un score plus stable.
 - À l'entraînement, le KNN cherche ses voisines parmi 20 000 courbes complètes ; sur le test, parmi 37 140. Avec plus de candidates, les voisines sont en moyenne plus proches : l'indice `knn` n'a pas tout à fait la même qualité que celui sur lequel le LightGBM a appris.
