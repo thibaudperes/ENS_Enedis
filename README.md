@@ -1,4 +1,4 @@
-# Enedis – Reboucher les trous des courbes de consommation Linky
+# Enedis – Imputation de séries temporelles Linky par KNN et LightGBM
 
 Challenge Data de l'ENS, proposé par Enedis.
 
